@@ -1,0 +1,98 @@
+{
+  "rules": {
+    // Default deny all reads and writes
+    ".read": false,
+    ".write": false,
+
+    // admins: Only existing admins can read/write this list.
+    "admins": {
+      ".read": "root.child('admins').child(auth.uid).exists()",
+      ".write": "root.child('admins').child(auth.uid).exists()"
+    },
+
+    // users: Contains user-specific data.
+    "users": {
+      // Authenticated users can read the full list (for user counts).
+      ".read": "auth != null",
+      "$uid": {
+        // A user can write to their own node.
+        // An admin can also write to any user's node.
+        ".write": "auth.uid === $uid || root.child('admins').child(auth.uid).exists()",
+        "likes": {
+          // Add validation for likes if necessary
+          ".validate": "newData.isBoolean()"
+        }
+      }
+    },
+
+    // movie: Publicly readable, but only writable by admins.
+    "movie": {
+      ".read": true,
+      ".write": "root.child('admins').child(auth.uid).exists()",
+      "$movieid": {
+        // Any authenticated user can increment/decrement like/view counts.
+        "likeCount": {
+          ".write": "auth != null && newData.isNumber()"
+        },
+        "viewCount": {
+          ".write": "auth != null && newData.isNumber()"
+        }
+      }
+    },
+
+    // comments: Each movie has a list of comments.
+    "comments": {
+      "$movieid": {
+        ".read": true,
+        ".indexOn": "timestamp",
+        "$commentid": {
+          // Authenticated users can create comments. Admins can delete them.
+          ".write": "(newData.exists() && !data.exists() && auth != null) || (data.exists() && !newData.exists() && root.child('admins').child(auth.uid).exists())",
+          ".validate": "newData.hasChildren(['text', 'email', 'timestamp']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('email').val() === auth.email"
+        }
+      }
+    },
+    
+    // MovieRequest: Users can submit requests, admins can read/delete them.
+    "MovieRequest": {
+      ".read": "root.child('admins').child(auth.uid).exists()",
+      ".indexOn": "timestamp",
+      "$requestid": {
+        // Authenticated users can create new requests.
+        ".write": "newData.exists() && !data.exists() && auth != null",
+        ".validate": "newData.hasChildren(['title', 'requestedBy', 'timestamp']) && newData.child('title').isString() && newData.child('requestedBy').val() === auth.email"
+      }
+    },
+
+    // stats: For public statistics like guest visits.
+    "stats": {
+      "guestVisits": {
+        ".read": true,
+        // Anyone can increment the counter.
+        ".write": "newData.isNumber()"
+      }
+    },
+    
+    // The following nodes are readable by everyone but only writable by admins.
+    "upcomingmovie": {
+      ".read": true,
+      ".write": "root.child('admins').child(auth.uid).exists()"
+    },
+    "code": {
+      ".read": true,
+      ".write": "root.child('admins').child(auth.uid).exists()"
+    },
+    "Payment": {
+      ".read": true,
+      ".write": "root.child('admins').child(auth.uid).exists()"
+    },
+    "maintenance": {
+      ".read": true,
+      ".write": "root.child('admins').child(auth.uid).exists()"
+    },
+    "subscriptions": {
+      ".read": true,
+      ".write": "root.child('admins').child(auth.uid).exists()"
+    }
+  }
+}
